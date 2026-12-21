@@ -132,7 +132,7 @@ export function formatRelativeTime(
   }
   const diffDay = Math.floor(diffHr / 24);
   if (diffDay < 7) {
-    return locale === 'id' ? `${diffDay}h lalu` : `${diffDay}d ago`;
+    return locale === 'id' ? `${diffDay} hr lalu` : `${diffDay}d ago`;
   }
   return formatShortDate(clean, locale);
 }

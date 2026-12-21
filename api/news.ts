@@ -38,12 +38,16 @@ const INTERNATIONAL_FEEDS: FeedSource[] = [
   { name: 'Polygon', url: 'https://www.polygon.com/rss/gaming/index.xml', language: 'en' },
   { name: 'Rock Paper Shotgun', url: 'https://www.rockpapershotgun.com/feed', language: 'en' },
   { name: 'Dot Esports', url: 'https://dotesports.com/feed', language: 'en' },
+  { name: 'GamesRadar', url: 'https://www.gamesradar.com/rss/', language: 'en' },
+  { name: 'VGC', url: 'https://www.videogameschronicle.com/feed/', language: 'en' },
+  { name: 'Nintendo Life', url: 'https://www.nintendolife.com/feeds/latest', language: 'en' },
+  { name: 'Kotaku', url: 'https://kotaku.com/rss', language: 'en' },
 ];
 
 const INDONESIAN_FEEDS: FeedSource[] = [
-  { name: 'Gamebrott', url: 'https://gamebrott.com/feed/', language: 'id' },
   { name: 'JagatPlay', url: 'https://jagatplay.com/feed/', language: 'id' },
-  { name: 'Hybrid', url: 'https://hybrid.co.id/feed/', language: 'id' },
+  { name: 'Gamebrott', url: 'https://gamebrott.com/feed/', language: 'id' },
+  { name: 'Dunia Games', url: 'https://duniagames.co.id/feed', language: 'id' },
 ];
 
 const NAMED_ENTITIES: Record<string, string> = {
@@ -120,33 +124,40 @@ function extractAllTags(block: string, tagName: string): string[] {
 }
 
 function extractImageUrl(block: string): string | undefined {
+  const decoded = decodeEntities(block);
+  const srcsetMatch = decoded.match(/srcset=["'](https?:\/\/[^\s"',]+)/i)?.[1];
   const candidates: Array<string | undefined> = [
     block.match(/<media:content[^>]+url=["'](https?:\/\/[^"']+)["']/i)?.[1],
     block.match(/<media:thumbnail[^>]+url=["'](https?:\/\/[^"']+)["']/i)?.[1],
     block.match(/<enclosure[^>]+type=["']image\/[^"']*["'][^>]+url=["'](https?:\/\/[^"']+)["']/i)?.[1],
     block.match(/<enclosure[^>]+url=["'](https?:\/\/[^"']+)["'][^>]+type=["']image\/[^"']*["']/i)?.[1],
-    decodeEntities(block).match(/<img[^>]+src=["'](https?:\/\/[^"']+)["']/i)?.[1],
+    decoded.match(/<img[^>]+data-src=["'](https?:\/\/[^"']+)["']/i)?.[1],
+    decoded.match(/<img[^>]+data-lazy-src=["'](https?:\/\/[^"']+)["']/i)?.[1],
+    decoded.match(/<img[^>]+src=["'](https?:\/\/[^"']+)["']/i)?.[1],
+    srcsetMatch,
   ];
 
   for (const raw of candidates) {
     if (!raw) continue;
     const url = decodeEntities(raw.trim());
-    if (/pixel|tracker|1x1|spacer|feedburner/i.test(url)) continue;
+    if (/pixel|tracker|1x1|spacer|feedburner|avatar|emoji/i.test(url)) continue;
     return url;
   }
   return undefined;
 }
 
 function extractAtomLink(block: string): string {
-  const hrefMatch = block.match(/<link[^>]+rel=["']alternate["'][^>]+href=["'](https?:\/\/[^"']+)["']/i)
-    ?? block.match(/<link[^>]+href=["'](https?:\/\/[^"']+)["']/i);
+  const hrefMatch =
+    block.match(/<link[^>]+rel=["']alternate["'][^>]+href=["'](https?:\/\/[^"']+)["']/i) ??
+    block.match(/<link[^>]+href=["'](https?:\/\/[^"']+)["']/i);
   if (hrefMatch?.[1]) return decodeEntities(hrefMatch[1].trim());
   return decodeEntities(extractTag(block, 'link')).trim();
 }
 
 function isNonGamingNoise(title: string, tags: string[]): boolean {
   const lower = `${title} ${tags.join(' ')}`.toLowerCase();
-  const noiseRegex = /\b(comic strip|peanuts|charlie brown|snoopy|wordle|connections hints|crossword|strands hint|horoscope|box office|tv recap)\b/;
+  const noiseRegex =
+    /\b(comic strip|peanuts|charlie brown|snoopy|wordle|connections hints|crossword|strands hint|horoscope|box office|tv recap|cashback|enhypen|shining day)\b/;
   return noiseRegex.test(lower);
 }
 
@@ -155,11 +166,18 @@ function classifyCategory(sourceName: string, title: string, tags: string[]): Ar
   const tagSet = new Set(tags.map((c) => c.trim().toLowerCase()));
   const s = sourceName.toLowerCase();
 
-  if (/\b(review|reviews|verdict|ulasan|skor)\b/.test(t) || tagSet.has('review') || tagSet.has('reviews') || tagSet.has('ulasan')) {
+  if (
+    /\b(review|reviews|verdict|ulasan|skor)\b/.test(t) ||
+    tagSet.has('review') ||
+    tagSet.has('reviews') ||
+    tagSet.has('ulasan')
+  ) {
     return 'Reviews';
   }
   if (
-    /\b(rtx\s?\d{4}|rx\s?\d{4}|geforce|radeon|nvidia\s+(gpu|rtx|dlss|driver)|ryzen\s+\d|intel\s+core|graphics\s+cards?|gpu\b|cpu\b|qd-?oled|oled\s+monitor|gaming\s+monitor|monitor\s+gaming|gaming\s+keyboards?|mechanical\s+keyboard|gaming\s+mouse|mouse\s+gaming|gaming\s+headsets?|controller\s+review|handheld\s+pc|steam\s+deck|rog\s+ally|legion\s+go|benchmark(s|ing)?|dlss\s*\d?|fsr\s*\d?|ssd\b|nvme\b|ddr5\b|motherboard|laptop\s+gaming|pc\s+hardware)\b/.test(t) ||
+    /\b(rtx\s?\d{4}|rx\s?\d{4}|geforce|radeon|nvidia\s+(gpu|rtx|dlss|driver)|ryzen\s+\d|intel\s+core|graphics\s+cards?|gpu\b|cpu\b|qd-?oled|oled\s+monitor|gaming\s+monitor|monitor\s+gaming|gaming\s+keyboards?|mechanical\s+keyboard|gaming\s+mouse|mouse\s+gaming|gaming\s+headsets?|controller\s+review|handheld\s+pc|steam\s+deck|rog\s+ally|legion\s+go|benchmark(s|ing)?|dlss\s*\d?|fsr\s*\d?|ssd\b|nvme\b|ddr5\b|motherboard|power\s+supply|laptop\s+gaming|pc\s+hardware)\b/.test(
+      t
+    ) ||
     tagSet.has('hardware') ||
     tagSet.has('pc hardware') ||
     tagSet.has('graphics cards')
@@ -167,7 +185,9 @@ function classifyCategory(sourceName: string, title: string, tags: string[]): Ar
     return 'Hardware';
   }
   if (
-    /\b(esports|e-sports|vct\s+(pacific|americas|emea|china|masters|champions)|valorant\s+champions|cs2\s+major|iem\s+(katowice|cologne|dallas|rio|sydney|chengdu)|hltv|lck\b|lec\b|lcs\b|mpl\s*id|m[567]\s+world|mobile\s+legends\s+mpl|dota\s*2\s+ti\b|the\s+international|esl\s+one|blast\s+premier|grand\s+finals?|playoffs?\s+bracket|roster\s+(move|lock|update|reveal)|pro\s+scene|turnamen\s+esports|jadwal\s+mpl)\b/.test(t) ||
+    /\b(esports|e-sports|vct\s+(pacific|americas|emea|china|masters|champions)|valorant\s+champions|cs2\s+major|iem\s+(katowice|cologne|dallas|rio|sydney|chengdu)|hltv|lck\b|lec\b|lcs\b|mpl\s*id|m[567]\s+world|mobile\s+legends\s+mpl|dota\s*2\s+ti\b|the\s+international|esl\s+one|blast\s+premier|grand\s+finals?|playoffs?\s+bracket|roster\s+(move|lock|update|reveal)|pro\s+scene|turnamen\s+esports|jadwal\s+mpl)\b/.test(
+      t
+    ) ||
     tagSet.has('esports') ||
     tagSet.has('e-sports') ||
     s.includes('dot esports')
@@ -175,7 +195,9 @@ function classifyCategory(sourceName: string, title: string, tags: string[]): Ar
     return 'Esports';
   }
   if (
-    /\b(release\s+date|launches\s+today|launching|launch\s+window|coming\s+to|announces?|announced|reveal(s|ed)?|first\s+trailer|official\s+trailer|playable\s+demo|demo\s+gratis|showcase|delay(s|ed)?|pre-?orders?|open\s+beta|closed\s+beta|early\s+access|tanggal\s+rilis|resmi\s+rilis|diumumkan|segera\s+hadir|meluncur)\b/.test(t) ||
+    /\b(release\s+date|launches\s+today|launching|launch\s+window|coming\s+to|announces?|announced|reveal(s|ed)?|first\s+trailer|official\s+trailer|playable\s+demo|demo\s+gratis|showcase|delay(s|ed)?|pre-?orders?|open\s+beta|closed\s+beta|early\s+access|tanggal\s+rilis|resmi\s+rilis|diumumkan|segera\s+hadir|meluncur)\b/.test(
+      t
+    ) ||
     tagSet.has('releases') ||
     tagSet.has('release date') ||
     tagSet.has('trailers')
@@ -203,7 +225,7 @@ function parseFeedXml(xml: string, source: FeedSource): ArticlePayload[] {
   const blocks = xml.match(blockRegex) ?? [];
 
   const articles: ArticlePayload[] = [];
-  for (let i = 0; i < Math.min(blocks.length, 10); i++) {
+  for (let i = 0; i < Math.min(blocks.length, 20); i++) {
     const block = blocks[i];
     const title = stripHtml(extractTag(block, 'title'));
     const sourceUrl = isAtom
@@ -306,7 +328,7 @@ async function fetchFeed(source: FeedSource): Promise<ArticlePayload[]> {
   const res = await fetch(source.url, {
     signal: AbortSignal.timeout(5500),
     headers: {
-      'User-Agent': 'GTimes-Editorial-Reader/1.0 (+https://vercel.app)',
+      'User-Agent': 'GTimes-Editorial-Reader/2.0 (+https://vercel.app)',
       Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml',
     },
   });
@@ -330,7 +352,7 @@ export default async function handler(req: VercelRequestLike, res: VercelRespons
 
   const sources =
     lang === 'id'
-      ? [...INDONESIAN_FEEDS, ...INTERNATIONAL_FEEDS.slice(0, 3)]
+      ? [...INDONESIAN_FEEDS, ...INTERNATIONAL_FEEDS.slice(0, 6)]
       : INTERNATIONAL_FEEDS;
 
   const settled = await Promise.allSettled(sources.map((s) => fetchFeed(s)));
@@ -348,15 +370,18 @@ export default async function handler(req: VercelRequestLike, res: VercelRespons
     return new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime();
   });
 
-  // Cache on Vercel Edge for 15 minutes; serve stale up to 1 hour while refreshing automatically
+  // Prioritize articles with valid thumbnails so the broadsheet grid looks crisp
+  const withImages = deduped.filter((a) => Boolean(a.imageUrl));
+  const finalArticles = (withImages.length >= 18 ? withImages : deduped).slice(0, 100);
+
   res.setHeader('Cache-Control', 's-maxage=900, stale-while-revalidate=3600');
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
 
   return res.status(200).json({
-    articles: deduped.slice(0, 24),
+    articles: finalArticles,
     origin: 'api',
     lang,
     updatedAt: Date.now(),
-    count: Math.min(deduped.length, 24),
+    count: finalArticles.length,
   });
 }

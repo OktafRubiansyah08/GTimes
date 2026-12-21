@@ -1,4 +1,5 @@
-import { ArrowUpRight, Bookmark } from 'lucide-react';
+import { ArrowUpRight, Bookmark, ChevronDown } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { TRANSLATIONS } from '../i18n';
 import type { Article, Locale, NavTab } from '../types';
 import { formatRelativeTime } from '../utils/editorialLogic';
@@ -14,6 +15,9 @@ interface StoriesGridProps {
   onResetTab: () => void;
 }
 
+const INITIAL_VISIBLE = 14;
+const LOAD_STEP = 12;
+
 export function StoriesGrid({
   articles,
   activeTab,
@@ -24,8 +28,16 @@ export function StoriesGrid({
   onResetTab,
 }: StoriesGridProps) {
   const t = TRANSLATIONS[locale];
+  const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE);
+
+  useEffect(() => {
+    setVisibleCount(INITIAL_VISIBLE);
+  }, [activeTab, locale]);
+
   const isCategoryTab = activeTab !== 'All' && activeTab !== 'Saved';
   const showSparseEmptyBanner = isCategoryTab && articles.length === 1;
+  const visibleArticles = articles.slice(0, visibleCount);
+  const remainingCount = Math.max(0, articles.length - visibleArticles.length);
 
   const headingLabel =
     activeTab === 'All'
@@ -33,6 +45,119 @@ export function StoriesGrid({
       : activeTab === 'Saved'
       ? t.savedReadingList
       : `${t.nav[activeTab]} ${t.archiveSuffix}`;
+
+  const renderCard = (article: Article, isWideFeature: boolean) => {
+    const isSaved = savedIds.includes(article.id);
+    return (
+      <article
+        key={article.id}
+        className={`group flex flex-col border-b border-[var(--rule)] pb-7 ${
+          isWideFeature ? 'lg:col-span-3' : ''
+        }`}
+      >
+        <button
+          type="button"
+          onClick={() => onOpenArticle(article)}
+          className="w-full text-left cursor-pointer"
+          aria-label={`Read article: ${article.title}`}
+        >
+          <EditorialImage
+            src={article.imageUrl}
+            alt={article.title}
+            aspectClass={isWideFeature ? 'aspect-[16/9] sm:aspect-[21/11]' : 'aspect-[16/9]'}
+            plateCode={article.plateCode}
+            plateLabel={article.plateLabel}
+            category={t.nav[article.category]}
+            scoreBadge={article.scoreBadge}
+          />
+        </button>
+
+        <div className="mt-4 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.08em] uppercase min-w-0">
+            <span className="text-[var(--accent)] font-medium truncate">
+              {article.kicker}
+            </span>
+            {article.scoreBadge && (
+              <span className="text-[var(--ink)] tabular-nums border border-[var(--rule)] bg-[var(--surface)] px-1.5 py-0.5 leading-none shrink-0">
+                {article.scoreBadge}
+              </span>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onToggleSave(article.id)}
+            className={`p-1 transition-colors cursor-pointer shrink-0 ${
+              isSaved
+                ? 'text-[var(--accent)]'
+                : 'text-[var(--muted)] hover:text-[var(--ink)]'
+            }`}
+            aria-label={
+              isSaved
+                ? `Remove bookmark for ${article.title}`
+                : `Bookmark ${article.title}`
+            }
+            aria-pressed={isSaved}
+          >
+            <Bookmark
+              className="h-3.5 w-3.5"
+              strokeWidth={1.75}
+              fill={isSaved ? 'currentColor' : 'none'}
+            />
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onOpenArticle(article)}
+          className="mt-2 text-left cursor-pointer"
+        >
+          <h3
+            className={`font-display font-medium tracking-[-0.015em] text-[var(--ink)] text-balance group-hover:text-[var(--accent)] transition-colors ${
+              isWideFeature
+                ? 'text-[26px] md:text-[30px] leading-[1.14]'
+                : 'text-[22px] leading-[1.18]'
+            }`}
+          >
+            {article.title}
+          </h3>
+        </button>
+
+        <p
+          className={`mt-2.5 text-[14px] leading-[1.58] text-[var(--ink-secondary)] flex-1 ${
+            isWideFeature ? 'line-clamp-3 md:text-[15px]' : 'line-clamp-3'
+          }`}
+        >
+          {article.deck}
+        </p>
+
+        <div className="mt-5 pt-3 border-t border-[var(--rule)] flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] tracking-[0.05em] uppercase text-[var(--muted)]">
+          <a
+            href={article.sourceUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            className="inline-flex items-center gap-0.5 text-[var(--ink-secondary)] hover:text-[var(--accent)] underline-offset-4 hover:underline transition-colors"
+          >
+            <span>
+              {t.sourcePrefix}: {article.sourceName}
+            </span>
+            <ArrowUpRight className="h-2.5 w-2.5 shrink-0" strokeWidth={1.75} />
+          </a>
+          <span className="tabular-nums">
+            {formatRelativeTime(article.publishedAt, locale)}
+          </span>
+        </div>
+      </article>
+    );
+  };
+
+  const featuredPair =
+    activeTab === 'All' && visibleArticles.length >= 2
+      ? visibleArticles.slice(0, 2)
+      : [];
+  const restArticles =
+    featuredPair.length > 0 ? visibleArticles.slice(2) : visibleArticles;
 
   return (
     <section
@@ -77,101 +202,34 @@ export function StoriesGrid({
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-12">
-            {articles.map((article) => {
-              const isSaved = savedIds.includes(article.id);
-              return (
-                <article
-                  key={article.id}
-                  className="group flex flex-col border-b border-[var(--rule)] pb-7"
-                >
-                  <button
-                    type="button"
-                    onClick={() => onOpenArticle(article)}
-                    className="w-full text-left cursor-pointer"
-                    aria-label={`Read article: ${article.title}`}
-                  >
-                    <EditorialImage
-                      src={article.imageUrl}
-                      alt={article.title}
-                      aspectClass="aspect-[16/9]"
-                      plateCode={article.plateCode}
-                      plateLabel={article.plateLabel}
-                      category={t.nav[article.category]}
-                      scoreBadge={article.scoreBadge}
-                    />
-                  </button>
+          {featuredPair.length > 0 && (
+            <div className="grid grid-cols-1 lg:grid-cols-6 gap-x-8 gap-y-12 mb-12">
+              {featuredPair.map((article) => renderCard(article, true))}
+            </div>
+          )}
 
-                  <div className="mt-4 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.08em] uppercase min-w-0">
-                      <span className="text-[var(--accent)] font-medium truncate">
-                        {article.kicker}
-                      </span>
-                      {article.scoreBadge && (
-                        <span className="text-[var(--ink)] tabular-nums border border-[var(--rule)] bg-[var(--surface)] px-1.5 py-0.5 leading-none shrink-0">
-                          {article.scoreBadge}
-                        </span>
-                      )}
-                    </div>
+          {restArticles.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-12">
+              {restArticles.map((article) => renderCard(article, false))}
+            </div>
+          )}
 
-                    <button
-                      type="button"
-                      onClick={() => onToggleSave(article.id)}
-                      className={`p-1 transition-colors cursor-pointer shrink-0 ${
-                        isSaved
-                          ? 'text-[var(--accent)]'
-                          : 'text-[var(--muted)] hover:text-[var(--ink)]'
-                      }`}
-                      aria-label={
-                        isSaved
-                          ? `Remove bookmark for ${article.title}`
-                          : `Bookmark ${article.title}`
-                      }
-                      aria-pressed={isSaved}
-                    >
-                      <Bookmark
-                        className="h-3.5 w-3.5"
-                        strokeWidth={1.75}
-                        fill={isSaved ? 'currentColor' : 'none'}
-                      />
-                    </button>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => onOpenArticle(article)}
-                    className="mt-2 text-left cursor-pointer"
-                  >
-                    <h3 className="font-display text-[23px] font-medium leading-[1.18] tracking-[-0.015em] text-[var(--ink)] text-balance group-hover:text-[var(--accent)] transition-colors">
-                      {article.title}
-                    </h3>
-                  </button>
-
-                  <p className="mt-2.5 text-[14px] leading-[1.58] text-[var(--ink-secondary)] line-clamp-3 flex-1">
-                    {article.deck}
-                  </p>
-
-                  <div className="mt-5 pt-3 border-t border-[var(--rule)] flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] tracking-[0.05em] uppercase text-[var(--muted)]">
-                    <a
-                      href={article.sourceUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      className="inline-flex items-center gap-0.5 text-[var(--ink-secondary)] hover:text-[var(--accent)] underline-offset-4 hover:underline transition-colors"
-                    >
-                      <span>
-                        {t.sourcePrefix}: {article.sourceName}
-                      </span>
-                      <ArrowUpRight className="h-2.5 w-2.5 shrink-0" strokeWidth={1.75} />
-                    </a>
-                    <span className="tabular-nums">
-                      {formatRelativeTime(article.publishedAt, locale)}
-                    </span>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+          {remainingCount > 0 && (
+            <div className="mt-12 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((prev) => prev + LOAD_STEP)}
+                className="inline-flex items-center gap-2 border border-[var(--rule-strong)] bg-[var(--surface)] px-7 py-3 font-mono text-[11px] tracking-[0.1em] uppercase text-[var(--ink)] hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors cursor-pointer"
+              >
+                <span>
+                  {locale === 'id'
+                    ? `Muat Lebih Banyak (+${Math.min(LOAD_STEP, remainingCount)} · sisa ${remainingCount})`
+                    : `Load More Stories (+${Math.min(LOAD_STEP, remainingCount)} · ${remainingCount} left)`}
+                </span>
+                <ChevronDown className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
 
           {showSparseEmptyBanner && (
             <div

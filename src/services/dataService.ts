@@ -41,9 +41,9 @@ const INTERNATIONAL_RSS_SOURCES: RssSourceConfig[] = [
 ];
 
 const INDONESIAN_RSS_SOURCES: RssSourceConfig[] = [
-  { name: 'Gamebrott', url: 'https://gamebrott.com/feed/', language: 'id' },
   { name: 'JagatPlay', url: 'https://jagatplay.com/feed/', language: 'id' },
-  { name: 'Hybrid', url: 'https://hybrid.co.id/feed/', language: 'id' },
+  { name: 'Gamebrott', url: 'https://gamebrott.com/feed/', language: 'id' },
+  { name: 'Dunia Games', url: 'https://duniagames.co.id/feed', language: 'id' },
 ];
 
 interface Rss2JsonItem {
@@ -157,7 +157,7 @@ function mapRssItemToArticle(
   const rawTitle = decodeHtmlEntities((item.title ?? '').trim());
   const sourceUrl = (item.link ?? '').trim();
   if (!rawTitle || !/^https?:\/\//i.test(sourceUrl)) return null;
-  if (/\b(comic strip|peanuts|charlie brown|snoopy|wordle|connections hints|crossword|strands hint|horoscope|box office|tv recap)\b/i.test(`${rawTitle} ${(item.categories ?? []).join(' ')}`)) {
+  if (/\b(comic strip|peanuts|charlie brown|snoopy|wordle|connections hints|crossword|strands hint|horoscope|box office|tv recap|cashback|enhypen|shining day)\b/i.test(`${rawTitle} ${(item.categories ?? []).join(' ')}`)) {
     return null;
   }
 
@@ -289,7 +289,7 @@ async function fetchSingleRssSource(
   if (payload.status !== 'ok' || !Array.isArray(payload.items)) return [];
 
   return payload.items
-    .slice(0, 10)
+    .slice(0, 20)
     .map((item, idx) => mapRssItemToArticle(item, source, idx))
     .filter((a): a is Article => a !== null);
 }
@@ -307,7 +307,7 @@ function finalizeEditorialArticles(
     return new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime();
   });
 
-  return sorted.slice(0, 22).map((item, idx) => ({
+  return sorted.slice(0, 100).map((item, idx) => ({
     ...item,
     isFeatured: idx === 0,
     isDispatch: idx >= 1 && idx <= 4,

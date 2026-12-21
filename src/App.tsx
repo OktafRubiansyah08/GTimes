@@ -12,6 +12,7 @@ import { ReleaseRadar } from './components/ReleaseRadar';
 import { SearchOverlay } from './components/SearchOverlay';
 import { StoriesGrid } from './components/StoriesGrid';
 import { TickerBar } from './components/TickerBar';
+import { TrailersSection } from './components/TrailersSection';
 import {
   CURATED_RELEASE_FALLBACK,
   FALLBACK_ARTICLES,
@@ -212,9 +213,6 @@ export default function App() {
   const gridArticles = useMemo(() => {
     if (activeTab !== 'All') return filteredArticles;
     const rest = articles.filter((a) => a.id !== leadArticle?.id);
-    if (rest.length > 9) {
-      return rest.slice(0, Math.floor(rest.length / 3) * 3);
-    }
     return rest;
   }, [activeTab, filteredArticles, articles, leadArticle]);
 
@@ -252,6 +250,8 @@ export default function App() {
             onToggleSave={handleToggleSave}
           />
         )}
+
+        {activeTab === 'All' && <TrailersSection locale={locale} />}
 
         {activeTab === 'All' && (
           <ReleaseRadar

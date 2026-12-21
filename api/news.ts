@@ -40,8 +40,6 @@ const INTERNATIONAL_FEEDS: FeedSource[] = [
   { name: 'Dot Esports', url: 'https://dotesports.com/feed', language: 'en' },
   { name: 'GamesRadar', url: 'https://www.gamesradar.com/rss/', language: 'en' },
   { name: 'VGC', url: 'https://www.videogameschronicle.com/feed/', language: 'en' },
-  { name: 'Nintendo Life', url: 'https://www.nintendolife.com/feeds/latest', language: 'en' },
-  { name: 'Kotaku', url: 'https://kotaku.com/rss', language: 'en' },
 ];
 
 const INDONESIAN_FEEDS: FeedSource[] = [

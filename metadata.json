@@ -1,0 +1,6 @@
+{
+  "name": "GTimes",
+  "description": "Esports, game releases, reviews, and hardware reporting in a crisp Dark Broadsheet editorial edition.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
